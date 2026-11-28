@@ -134,10 +134,13 @@ describes these paths and the related advisories.
 
 - Run git inside the agent's sandbox in a workspace that is untrusted or that the agent can write
   to, including git that an editor or agent host runs automatically.
+- The sandbox must withhold credentials and other sensitive files and block outbound network
+  access, since a program the repository names runs with whatever the sandbox allows.
 - Do not pre-approve any git command as read-only there, including `status`, `diff`, `log`, and
   `show`.
 - Require approval before an agent's file tools write to `.git/`, to a `.git` file, or to a
-  `HEAD`, `config`, `hooks/`, `objects/`, or `refs/` path anywhere in the workspace.
+  `HEAD`, `config`, `hooks/`, `objects/`, or `refs/` path anywhere in the workspace. Cover every
+  file that an `include.path` or `includeIf.<condition>.path` setting names, whatever it is called.
 - As defense in depth, pass `--no-pager`, `--no-optional-locks`, `-c core.fsmonitor=false`,
   `-c safe.bareRepository=explicit`, and `-c log.showSignature=false`, and add `--no-ext-diff`
   and `--no-textconv` to a diff. Filter drivers and hooks stay enabled, so these options do not
@@ -176,6 +179,7 @@ rather than categories.
       lowers scrutiny
 - [ ] Every session hook's commands read, with credential reads and outbound connections justified
 - [ ] Every MCP server definition names a controlled endpoint, with the data it receives stated
-- [ ] Git in an untrusted or agent-writable workspace runs sandboxed, with no pre-approved git command
+- [ ] Git in an untrusted or agent-writable workspace runs sandboxed without credentials or network,
+      with no pre-approved git command
 - [ ] A data-access statement exists, naming paths and endpoints rather than categories
 - [ ] Consumers are told which tag to pin to, and the tag controls make that instruction real
