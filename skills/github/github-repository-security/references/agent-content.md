@@ -138,6 +138,8 @@ describes these paths and the related advisories.
   access, since a program the repository names runs with whatever the sandbox allows.
 - Mount `.git/config`, `.git/hooks/`, and included configuration files read-only in the sandbox, so
   a program git runs cannot plant configuration for a later run.
+- The sandbox rules apply to local git commands. Run `fetch` and `push` as a separately approved
+  step, against a remote URL given by the user rather than read from the workspace configuration.
 - Do not pre-approve any git command as read-only there, including `status`, `diff`, `log`, and
   `show`.
 - Require approval before an agent's file tools write to `.git/`, to a `.git` file, or to a
