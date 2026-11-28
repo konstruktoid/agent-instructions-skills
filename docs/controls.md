@@ -252,8 +252,8 @@ As audited, the repository had no tags, no releases, and no `version` on any plu
 branch or tag" while the repository published no tag to name.
 
 This is also a consistency problem the repository has with itself.
-`references/agent-content.md:151` requires releasing "from a tag, and make the tag protected and
-immutable", and `:153` requires telling consumers which reference to pin to. The audit at `:155`
+`references/agent-content.md:153` requires releasing "from a tag, and make the tag protected and
+immutable", and `:155` requires telling consumers which reference to pin to. The audit at `:157`
 asks whether "releases are tagged rather than deployed from a moving branch". This repository
 fails its own check.
 
@@ -299,7 +299,7 @@ as `github-repository-security` requires of any settings change, it is ruleset `
 `current_user_can_bypass` `never`, `include` `refs/tags/v*`, and the rules `deletion` and
 `non_fast_forward`, which matches the file exactly. The published tag now carries the immutability
 this repository requires of every other publisher at
-`skills/github/github-repository-security/references/agent-content.md:151`.
+`skills/github/github-repository-security/references/agent-content.md:153`.
 
 ### 7. Name untrusted content as data in every skill
 
@@ -357,7 +357,7 @@ content.
 
 Neither exists. `github-repository-security/SKILL.md:107` requires a `SECURITY.md` naming a private
 channel and a response time, and `references/agent-content.md:79` requires that it cover
-"withdrawing a bad version and telling consumers". `references/agent-content.md:161` requires a
+"withdrawing a bad version and telling consumers". `references/agent-content.md:163` requires a
 data-access statement naming "paths and endpoints rather than categories".
 
 Phase 1 of [threat-model.md](threat-model.md) is most of the data-access statement already.

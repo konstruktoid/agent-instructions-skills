@@ -136,6 +136,8 @@ describes these paths and the related advisories.
   to, including git that an editor or agent host runs automatically.
 - The sandbox must withhold credentials and other sensitive files and block outbound network
   access, since a program the repository names runs with whatever the sandbox allows.
+- Mount `.git/config`, `.git/hooks/`, and included configuration files read-only in the sandbox, so
+  a program git runs cannot plant configuration for a later run.
 - Do not pre-approve any git command as read-only there, including `status`, `diff`, `log`, and
   `show`.
 - Require approval before an agent's file tools write to `.git/`, to a `.git` file, or to a

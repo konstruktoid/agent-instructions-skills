@@ -631,7 +631,7 @@ unpinned form kept below and labeled as tracking the default branch (`:261`). Th
 `version`, and `scripts/check_skills.py:748` fails the build when one is missing, malformed, or
 disagrees with the others. `README.md:738` documents the release order, and
 `.github/rulesets/release-tags.json` holds the tag protection in the repository, which is what
-`references/agent-content.md:151` and `references/rulesets.md:49` require.
+`references/agent-content.md:153` and `references/rulesets.md:49` require.
 
 **Landed, 2026-08-30.** The tag exists and the ruleset is applied, so `v0.1.0`, which the README's
 pinned install named at the time, resolves and cannot be deleted or moved. Read back,
@@ -645,6 +645,6 @@ note to read, and no diff between what they had and what they now run. That expo
 command, and the consumer closes it by pinning to a release tag, which the tag ruleset holds immutable.
 A consumer who is already pinned takes nothing from these paths until they move the pin.
 
-The consumer-side audit the repository itself specifies at `references/agent-content.md:155`
+The consumer-side audit the repository itself specifies at `references/agent-content.md:157`
 asks whether "releases are tagged rather than deployed from a moving branch". Run against this
 repository today, that check passes, and what is left is the consumer who never pins.
