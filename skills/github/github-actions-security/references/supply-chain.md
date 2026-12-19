@@ -79,6 +79,8 @@ gh actions-lock --verify                   # fail on a stale lockfile, for a req
   resolves the shorthand on the tenant.
 - `--verify` with the job's `GITHUB_TOKEN` fails on private or internal actions in other
   repositories. Pass a GitHub App installation token with read access to them instead.
+- `--verify` fails on a workflow with no lockfile entry. After locking one workflow, pass the same
+  path to `--verify`, or add `--no-onboard` to report the rest as notices until they are locked.
 - Review the whole diff after locking, because the command also rewrites `uses:` references.
 - Only onboarded workflows are covered, unless a "Require lockfile" policy blocks the rest.
 - Reusable workflow calls (`jobs.<job_id>.uses`) are not locked, so keep pinning them by SHA.
