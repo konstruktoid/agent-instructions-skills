@@ -102,7 +102,8 @@ gh api orgs/ORG/actions/permissions/workflow
 - Consider the "Require lockfile" policy, which blocks targeted workflows that are not onboarded to
   the repository's lockfile. An onboarded workflow's run rejects a locked commit that is not reachable
   from its recorded branch or tag in the action's repository, which closes the fork gap above. Tag
-  entries in the allowlist stop matching onboarded workflows, so plan both before enabling it.
+  entries in the allowlist stop matching onboarded workflows, and a called reusable workflow that is
+  not onboarded in its own repository blocks its caller, so plan for both before enabling it.
 - Set the default workflow token to read-only for the organization, so a repository has to grant
   permissions deliberately.
 - Require approval for workflows from all outside contributors rather than only first-time ones. A

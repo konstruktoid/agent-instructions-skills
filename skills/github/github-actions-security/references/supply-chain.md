@@ -75,6 +75,10 @@ gh actions-lock .github/workflows/ci.yml   # lock one workflow; no argument lock
 gh actions-lock --verify                   # fail on a stale lockfile, for a required check
 ```
 
+- On a GHE.com tenant, install from `https://github.com/github/gh-actions-lock`, because `gh`
+  resolves the shorthand on the tenant.
+- `--verify` with the job's `GITHUB_TOKEN` fails on private or internal actions in other
+  repositories. Pass a GitHub App installation token with read access to them instead.
 - Review the whole diff after locking, because the command also rewrites `uses:` references.
 - Only onboarded workflows are covered, unless a "Require lockfile" policy blocks the rest.
 - Reusable workflow calls (`jobs.<job_id>.uses`) are not locked, so keep pinning them by SHA.
