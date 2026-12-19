@@ -84,8 +84,11 @@ gh actions-lock --verify                   # fail on a stale lockfile, for a req
 - Review the whole diff after locking, because the command also rewrites `uses:` references.
 - Only onboarded workflows are covered, unless a "Require lockfile" policy blocks the rest.
 - Reusable workflow calls (`jobs.<job_id>.uses`) are not locked, so keep pinning them by SHA.
-- A `./` local action is neither followed nor locked. `gh actions-lock --migrate-local-actions`
-  rewrites a same-repository one in a workflow to a `$/` path, which is locked.
+- A `./` local action runs whatever is in the runner's workspace, and is neither followed nor locked.
+  `gh actions-lock --migrate-local-actions` rewrites a same-repository one in a workflow to `$/`,
+  which runs at the workflow's own commit and has the actions it uses locked. The two forms resolve
+  differently, so review each rewritten line, and keep `./` with `--ignore-local-actions` where the
+  workspace copy is intended.
 - Once a workflow is onboarded, an allowlist entry that names a tag no longer matches it. Use a
   wildcard or a full SHA before onboarding.
 - Dependabot updates the lock entries of onboarded workflows only.
