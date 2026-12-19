@@ -99,6 +99,10 @@ gh api orgs/ORG/actions/permissions/workflow
 - Require actions to be pinned to a SHA where the policy supports it, which closes the gap between
   an allowlisted repository and the code it serves today. It does not check that the SHA belongs to
   that repository rather than to a fork of it.
+- Consider the "Require lockfile" policy, which blocks targeted workflows that are not onboarded to
+  the repository's lockfile. An onboarded workflow's run rejects a locked commit that is not reachable
+  from its recorded branch or tag in the action's repository, which closes the fork gap above. Tag
+  entries in the allowlist stop matching onboarded workflows, so plan both before enabling it.
 - Set the default workflow token to read-only for the organization, so a repository has to grant
   permissions deliberately.
 - Require approval for workflows from all outside contributors rather than only first-time ones. A
