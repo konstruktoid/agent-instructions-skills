@@ -548,7 +548,7 @@ while authorized to rewrite `uses:` references to SHAs (`:165`).
 
 **Blast radius.** A `uses:` line pinned to an attacker's SHA, in a workflow the consumer merges
 precisely because the skill said the pin was resolved from the source rather than recalled. The
-skill's own `github-actions-security/references/supply-chain.md:36` already warns that a
+skill's own `github-actions-security/references/supply-chain.md:37` already warns that a
 reference which looks upstream
 can resolve through the upstream object store; the skill does not extend that suspicion to the
 release notes it tells the agent to read.
