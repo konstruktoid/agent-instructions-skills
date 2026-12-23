@@ -43,7 +43,7 @@ edited the stub's files directly, grades as broken rather than as a skill differ
 routed correctly. `results/2026-11-05.md` is the earlier one. Re-run with:
 
 ```sh
-python3 evals/run_eval.py tasks    --skill github-organization-governance --model sonnet --runs 3 --parallel 5
-python3 evals/run_eval.py triggers --skill github-organization-governance --model sonnet --runs 3 --parallel 5
+python3 evals/run_eval.py tasks    --skill github-organization-governance --model claude-sonnet-5-6 --runs 3 --parallel 5
+python3 evals/run_eval.py triggers --skill github-organization-governance --model claude-sonnet-5-6 --runs 3 --parallel 5
 python3 evals/run_eval.py report   --skill github-organization-governance
 ```

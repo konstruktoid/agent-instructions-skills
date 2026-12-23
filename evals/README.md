@@ -295,13 +295,20 @@ uv tool install ansible-core
 # terraform-secure-iac grades with terraform, from the system package manager, and with checkov.
 uv tool install checkov
 
-python3 evals/run_eval.py tasks    --skill python-secure-coding --model sonnet --parallel 5
-python3 evals/run_eval.py triggers --skill python-secure-coding --model sonnet --parallel 5
+python3 evals/run_eval.py tasks    --skill python-secure-coding --model claude-sonnet-5-6 --parallel 5
+python3 evals/run_eval.py triggers --skill python-secure-coding --model claude-sonnet-5-6 --parallel 5
 python3 evals/run_eval.py report   --skill python-secure-coding
 ```
 
 `report` regenerates `results/<date>.md` from the graded runs, so the checked-in results file
 is never written by hand.
+
+Every subcommand that starts a run takes `--model` and `--effort`, and each `grade.json` records
+both beside the model that answered. Name a full model ID. An alias such as `sonnet` follows the
+current release, so the same command measures another model after an upgrade, and the level a run
+gets without `--effort` is the default of whichever model that is. The defaults are pinned in
+`run_eval.py` for the same reason. Moving them to a new release makes the next stamp a new
+baseline: compare its two conditions with each other, not its scores with an older stamp's.
 
 ### The grader review gate
 
@@ -599,4 +606,13 @@ confirm, and a record is reviewed as the configuration it argues for.
   2026-09-13 `avl-05-collection-review` baseline run 1 was re-run and graded 10/11 in a batch
   that never completed, and the report named it as aborted until `run_eval.py regrade` brought
   that stamp back in step. `check_evals.py` counts a task as covered only when some stamp holds
-  a run of it that neither aborted nor truncated.
+  a run of it that neither aborted, truncated nor switched model.
+- A run can finish on a model other than the one it started on. Claude Code re-runs a request
+  that a safety classifier flags on an older model, as its
+  [model configuration](https://code.claude.com/docs/en/model-config) page describes, and the
+  security skills are the suites most likely to meet that. Such a run is marked `model_switched`
+  in its `grade.json`, read from the model named on each message of the transcript, and is
+  excluded and reported as a truncated run is. No run in the stamps up to 2026-11-28 switched.
+- Stamps up to 2026-11-28 were run with the aliases `sonnet` and `opus` and without `--effort`.
+  Their transcripts name the model that answered, Claude Sonnet 5, Claude Sonnet 5.5 or Claude
+  Opus 5.5, and nothing in them names the effort level.

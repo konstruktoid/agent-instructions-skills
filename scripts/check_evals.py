@@ -417,6 +417,11 @@ def check_results(suite: Path, errors: list[str], *, require_rendered: bool = Tr
             )
 
 
+def graded_to_completion(run: dict[str, Any]) -> bool:
+    """Report whether a run counts as a measurement, as `graded_runs` in run_eval.py decides it."""
+    return not any(run.get(state) for state in ("aborted", "truncated", "model_switched"))
+
+
 def recorded_runs(suite: Path) -> list[dict[str, Any]]:
     """Return every run any stamp of the suite recorded in its `task-outcomes.json`."""
     runs: list[dict[str, Any]] = []
@@ -441,31 +446,29 @@ def graded_tasks(outcomes: Path) -> set[str]:
     return {
         run["task"]
         for run in loaded
-        if isinstance(run, dict)
-        and "task" in run
-        and not run.get("aborted")
-        and not run.get("truncated")
+        if isinstance(run, dict) and "task" in run and graded_to_completion(run)
     }
 
 
 def check_coverage(suite: Path, task_ids: list[str], stale: list[str]) -> None:
     """Report every task the suite defines that no stamp has ever graded to completion.
 
-    An aborted or truncated run is recorded in `task-outcomes.json` but excluded from every
-    median, so it does not count as coverage here either: a task whose every run met the usage
-    limit has an entry in the file and no measurement behind it.
+    An aborted or truncated run, or one another model answered, is recorded in
+    `task-outcomes.json` but excluded from every median, so it does not count as coverage here
+    either: a task whose every run met the usage limit has an entry in the file and no measurement
+    behind it.
     """
     runs = recorded_runs(suite)
     recorded = {run["task"] for run in runs}
-    graded = {run["task"] for run in runs if not run.get("aborted") and not run.get("truncated")}
+    graded = {run["task"] for run in runs if graded_to_completion(run)}
 
     for task_id in task_ids:
         if task_id in graded:
             continue
         if task_id in recorded:
             stale.append(
-                f"{task_id}: every recorded run was aborted or truncated, so no stamp has "
-                "graded it to completion"
+                f"{task_id}: every recorded run was aborted, truncated or answered by another "
+                "model, so no stamp has graded it to completion"
             )
         else:
             stale.append(
@@ -856,7 +859,7 @@ def check_arm_coverage(suite: Path, arms: list[str], task_ids: list[str], stale:
     """
     graded: dict[str, set[str]] = {}
     for run in recorded_runs(suite):
-        if not run.get("aborted") and not run.get("truncated"):
+        if graded_to_completion(run):
             graded.setdefault(run["task"], set()).add(str(run.get("condition")))
     for task_id in task_ids:
         missing = [arm for arm in arms if arm not in graded.get(task_id, set())]

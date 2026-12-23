@@ -520,8 +520,8 @@ output, or that its `description` routes the right tasks to it. Two measurements
   records both and the later reruns of that task.
 
 ```sh
-python3 evals/run_eval.py tasks    --skill <name> --model sonnet --parallel 5
-python3 evals/run_eval.py triggers --skill <name> --model sonnet --parallel 5
+python3 evals/run_eval.py tasks    --skill <name> --model claude-sonnet-5-6 --parallel 5
+python3 evals/run_eval.py triggers --skill <name> --model claude-sonnet-5-6 --parallel 5
 python3 evals/run_eval.py report   --skill <name>
 python3 evals/run_eval.py instructions-tasks --suite <name> --runs 3 --parallel 5
 ```
