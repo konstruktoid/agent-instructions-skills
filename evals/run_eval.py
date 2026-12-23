@@ -2685,7 +2685,9 @@ def trigger_section(skill: str, stamp: str) -> list[str]:
     ]
     for outcome in outcomes:
         fired_count = outcome.get("fired_count", int(outcome["fired"]))
-        fired = f"{fired_count}/{passes}" if passes > 1 else str(outcome["fired"])
+        # A probe can have fewer passes than the others, once aborted or switched ones are dropped.
+        counted = f"{fired_count}/{outcome.get('runs', 1)}"
+        fired = counted if passes > 1 else str(outcome["fired"])
         correct_cell = "yes" if outcome["correct"] else "NO"
         lines.append(f"| `{outcome['id']}` | {outcome['expect']} | {fired} | {correct_cell} |")
     lines.append("")
