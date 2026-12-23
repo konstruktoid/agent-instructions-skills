@@ -22,8 +22,8 @@ failure path.
 Run it with:
 
 ```sh
-python3 evals/run_eval.py tasks    --skill bash-testing --model sonnet --parallel 4
-python3 evals/run_eval.py triggers --skill bash-testing --model sonnet --parallel 5
+python3 evals/run_eval.py tasks    --skill bash-testing --model claude-sonnet-5-6 --parallel 4
+python3 evals/run_eval.py triggers --skill bash-testing --model claude-sonnet-5-6 --parallel 5
 python3 evals/run_eval.py report   --skill bash-testing
 ```
 

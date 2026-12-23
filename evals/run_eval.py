@@ -44,7 +44,7 @@ workspace) and `plain` (a one-line instruction held in `tasks.json` and written 
 Run from the repository root:
 
     python3 evals/run_eval.py tasks --skill python-secure-coding --runs 3
-    python3 evals/run_eval.py triggers --skill python-secure-coding --model opus
+    python3 evals/run_eval.py triggers --skill python-secure-coding --model claude-sonnet-5-6
     python3 evals/run_eval.py report --skill python-secure-coding
 
 Exits 0 when every run completed, 1 when a run failed to execute. A failing
@@ -83,8 +83,23 @@ REPO_ROOT = EVALS_DIR.parent
 
 RUN_TIMEOUT_SECONDS = 1800
 GRADE_TIMEOUT_SECONDS = 600
-DEFAULT_TASK_MODEL = "sonnet"
-DEFAULT_TRIGGER_MODEL = "opus"
+
+# Full model IDs, because an alias such as `sonnet` follows the current release: the same command
+# then measures a different model after an upgrade, and the stamp does not say so.
+DEFAULT_TASK_MODEL = "claude-sonnet-5-6"
+DEFAULT_TRIGGER_MODEL = "claude-opus-5-6"
+
+# Passed on every run, because the level a run gets without it is the model's own default, which
+# differs between models.
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+DEFAULT_EFFORT = "medium"
+
+# The part of a model ID that names the release. A provider prefix, a date suffix and a context
+# window suffix can differ between the ID a run starts with and the one on its messages.
+MODEL_RELEASE = re.compile(r"claude-[a-z]+(?:-\d{1,2})+(?!\d)")
+
+# The model name Claude Code puts on a message it wrote itself, such as a usage limit notice.
+SYNTHETIC_MODEL = "<synthetic>"
 
 # Prepended to every task prompt, in both conditions, so it cannot bias the comparison.
 # It states a property of the harness the agent cannot otherwise discover: there is no
@@ -606,9 +621,16 @@ class ClaudeCommand(NamedTuple):
     readable: tuple[Path, ...] = ()
 
 
+class ModelSettings(NamedTuple):
+    """The model one run is started with, and the effort level it runs at."""
+
+    model: str
+    effort: str
+
+
 def claude_command(
     prompt: str,
-    model: str,
+    settings: ModelSettings,
     plugin_dir: Path | None,
     permissions: RunPermissions,
     budget: float,
@@ -623,7 +645,9 @@ def claude_command(
         "claude",
         "-p",
         "--model",
-        model,
+        settings.model,
+        "--effort",
+        settings.effort,
         "--setting-sources",
         "project",
         "--output-format",
@@ -944,6 +968,39 @@ def result_event(events: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return {}
 
 
+def model_release(model: str) -> str:
+    """Return the release a model ID names, or the ID itself when it has another form."""
+    found = MODEL_RELEASE.search(model)
+    return found.group() if found else model
+
+
+def answering_models(events: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Report the model a run started on, and whether another one answered any of its turns.
+
+    Claude Code re-runs a request its safety classifiers flag on an older model and stays there,
+    so a run can finish normally having measured a model nobody chose. The messages show it and
+    the result event does not: its `modelUsage` also lists models used for background work. A
+    subagent's turns are left out, since a subagent can be configured with a model of its own.
+    """
+    started = None
+    answered: set[str] = set()
+    for event in events:
+        if event.get("type") == "system" and event.get("subtype") == "init":
+            started = started or event.get("model")
+        message = event.get("message")
+        if event.get("type") != "assistant" or not isinstance(message, dict):
+            continue
+        model = message.get("model")
+        if model and model != SYNTHETIC_MODEL and not event.get("parent_tool_use_id"):
+            answered.add(model)
+    releases = {model_release(model) for model in (started, *answered) if model}
+    return {
+        "started_model": started,
+        "answering_models": sorted(answered),
+        "model_switched": len(releases) > 1,
+    }
+
+
 def transcript_facts(stream_path: Path) -> dict[str, Any]:
     """Reduce a transcript to the facts the graders assert against."""
     events = list(stream_events(stream_path))
@@ -971,6 +1028,7 @@ def transcript_facts(stream_path: Path) -> dict[str, Any]:
         "output_tokens": (result.get("usage") or {}).get("output_tokens"),
         "is_error": result.get("is_error"),
         "rate_limited": rate_limited(events),
+        **answering_models(events),
         **truncation(events),
     }
 
@@ -1257,6 +1315,12 @@ def load_json(path: Path) -> dict[str, Any]:
         raise SystemExit(message) from exc
 
 
+def run_state(outcome: dict[str, Any]) -> str:
+    """Return the progress-line suffix naming why a run is left out of the medians."""
+    truncated = " TRUNCATED" if outcome["truncated"] else ""
+    return truncated + (" MODEL SWITCHED" if outcome["model_switched"] else "")
+
+
 def run_one_task(job: Job) -> dict[str, Any]:
     """Run and grade one (task, condition) pair, writing every artifact under raw/."""
     task, condition = job["task"], job["condition"]
@@ -1270,7 +1334,7 @@ def run_one_task(job: Job) -> dict[str, Any]:
 
     command = claude_command(
         prompt=TASK_PREAMBLE + task["prompt"],
-        model=job["model"],
+        settings=ModelSettings(job["model"], job["effort"]),
         plugin_dir=job["plugin_dir"] if condition == "with-skill" else None,
         permissions=job["permissions"],
         budget=TASK_BUDGET_USD,
@@ -1294,6 +1358,10 @@ def run_one_task(job: Job) -> dict[str, Any]:
         "condition": condition,
         "run_index": job.get("run_index", 1),
         "model": job["model"],
+        "effort": job["effort"],
+        "started_model": facts["started_model"],
+        "answering_models": facts["answering_models"],
+        "model_switched": facts["model_switched"],
         "run": record,
         "base_sha": base_sha,
         "skills_used": facts["skills_used"],
@@ -1313,8 +1381,7 @@ def run_one_task(job: Job) -> dict[str, Any]:
         "total": len(graded),
     }
     (run_dir / "grade.json").write_text(json.dumps(outcome, indent=2) + "\n", encoding="utf-8")
-    state = " TRUNCATED" if outcome["truncated"] else ""
-    print(f"{task['id']} [{condition}] {outcome['passed']}/{outcome['total']}{state}")
+    print(f"{task['id']} [{condition}] {outcome['passed']}/{outcome['total']}{run_state(outcome)}")
     return outcome
 
 
@@ -1513,7 +1580,7 @@ def run_one_agent_task(job: Job) -> dict[str, Any]:
 
     command = claude_command(
         prompt=prompt,
-        model=job["model"],
+        settings=ModelSettings(job["model"], job["effort"]),
         plugin_dir=None,
         permissions=RunPermissions(tools=tools, mode="bypassPermissions"),
         budget=TASK_BUDGET_USD,
@@ -1536,6 +1603,10 @@ def run_one_agent_task(job: Job) -> dict[str, Any]:
         "comparison": job["comparison"],
         "run_index": job.get("run_index", 1),
         "model": job["model"],
+        "effort": job["effort"],
+        "started_model": facts["started_model"],
+        "answering_models": facts["answering_models"],
+        "model_switched": facts["model_switched"],
         "run": record,
         # The commit the graders diff against: the fixer's for a patch task, so a regrade or a
         # snapshot shows what the agent changed rather than the fixer's work, and the
@@ -1554,8 +1625,7 @@ def run_one_agent_task(job: Job) -> dict[str, Any]:
         "total": len(graded),
     }
     (run_dir / "grade.json").write_text(json.dumps(outcome, indent=2) + "\n", encoding="utf-8")
-    state = " TRUNCATED" if outcome["truncated"] else ""
-    print(f"{task['id']} [{condition}] {outcome['passed']}/{outcome['total']}{state}")
+    print(f"{task['id']} [{condition}] {outcome['passed']}/{outcome['total']}{run_state(outcome)}")
     return outcome
 
 
@@ -1711,7 +1781,7 @@ def run_one_instructions_task(job: Job) -> dict[str, Any]:
 
     command = claude_command(
         prompt=TASK_PREAMBLE + task["prompt"],
-        model=job["model"],
+        settings=ModelSettings(job["model"], job["effort"]),
         plugin_dir=None,
         permissions=job["permissions"],
         budget=TASK_BUDGET_USD,
@@ -1732,6 +1802,10 @@ def run_one_instructions_task(job: Job) -> dict[str, Any]:
         "condition": condition,
         "run_index": job.get("run_index", 1),
         "model": job["model"],
+        "effort": job["effort"],
+        "started_model": facts["started_model"],
+        "answering_models": facts["answering_models"],
+        "model_switched": facts["model_switched"],
         "run": record,
         "base_sha": base_sha,
         "skills_used": facts["skills_used"],
@@ -1760,8 +1834,7 @@ def run_one_instructions_task(job: Job) -> dict[str, Any]:
         "total": len(graded),
     }
     (run_dir / "grade.json").write_text(json.dumps(outcome, indent=2) + "\n", encoding="utf-8")
-    state = " TRUNCATED" if outcome["truncated"] else ""
-    print(f"{task['id']} [{condition}] {outcome['passed']}/{outcome['total']}{state}")
+    print(f"{task['id']} [{condition}] {outcome['passed']}/{outcome['total']}{run_state(outcome)}")
     return outcome
 
 
@@ -1777,7 +1850,7 @@ def run_one_trigger(job: Job) -> dict[str, Any]:
     shutil.copytree(PROBE_SANDBOX, workspace)
     command = claude_command(
         prompt=probe["prompt"],
-        model=job["model"],
+        settings=ModelSettings(job["model"], job["effort"]),
         plugin_dir=job["plugin_dir"],
         permissions=TRIGGER_PERMISSIONS,
         budget=TRIGGER_BUDGET_USD,
@@ -1792,6 +1865,11 @@ def run_one_trigger(job: Job) -> dict[str, Any]:
         "correct": fired == (probe["expect"] == "trigger"),
         "skills_used": facts["skills_used"],
         "cost_usd": facts["cost_usd"],
+        "model": job["model"],
+        "effort": job["effort"],
+        "started_model": facts["started_model"],
+        "answering_models": facts["answering_models"],
+        "model_switched": facts["model_switched"],
         "run": record,
         # A probe that never ran records `fired: false`, which reads as a routing decision.
         "aborted": bool(record["returncode"] != 0 or facts["is_error"]),
@@ -1799,7 +1877,9 @@ def run_one_trigger(job: Job) -> dict[str, Any]:
     }
     (run_dir / "outcome.json").write_text(json.dumps(outcome, indent=2) + "\n", encoding="utf-8")
     (run_dir / "final-response.md").write_text(scrub(facts["final_text"]) + "\n", encoding="utf-8")
-    verdict = "ABORTED" if outcome["aborted"] else "ok" if outcome["correct"] else "WRONG"
+    verdict = "ok" if outcome["correct"] else "WRONG"
+    if outcome["aborted"] or outcome["model_switched"]:
+        verdict = "ABORTED" if outcome["aborted"] else "MODEL SWITCHED"
     print(f"{probe['id']} expect={probe['expect']} fired={fired} {verdict}")
     return outcome
 
@@ -2049,6 +2129,7 @@ def cmd_tasks(args: argparse.Namespace) -> int:
             "task": task,
             "condition": condition,
             "model": args.model,
+            "effort": args.effort,
             "plugin_dir": plugin_dir,
             "fixture": skill_dir / task["fixture"],
             "github_state": github_state(skill_dir, task["id"]),
@@ -2109,6 +2190,7 @@ def cmd_agent_tasks(args: argparse.Namespace) -> int:
             "condition": condition,
             "comparison": comparison,
             "model": args.model,
+            "effort": args.effort,
             "template": args.template,
             "fixture": suite_dir / task["fixture"],
             "patch": suite_dir / task["patch"] if task.get("patch") else None,
@@ -2187,6 +2269,7 @@ def cmd_instructions_tasks(args: argparse.Namespace) -> int:
             "task": task,
             "condition": condition,
             "model": args.model,
+            "effort": args.effort,
             "document": document,
             "plain": plain,
             "fixture": suite_dir / task["fixture"],
@@ -2245,6 +2328,7 @@ def cmd_triggers(args: argparse.Namespace) -> int:
             "probe": probe,
             "skill": args.skill,
             "model": args.model,
+            "effort": args.effort,
             "plugin_dir": plugin_dir,
             "run_dir": root / probe["id"] if runs == 1 else root / probe["id"] / f"run-{index}",
         }
@@ -2253,11 +2337,11 @@ def cmd_triggers(args: argparse.Namespace) -> int:
     ]
     results = execute(jobs, run_one_trigger, args.parallel)
 
-    # A pass that did not run made no routing decision, so it is left out of the majority
-    # rather than counted as a probe that did not fire.
+    # A pass that did not run made no routing decision, and one another model answered made
+    # that model's, so both are left out of the majority.
     by_probe: dict[str, list[dict[str, Any]]] = {}
     for result in results:
-        if not result.get("aborted"):
+        if not result.get("aborted") and not result.get("model_switched"):
             by_probe.setdefault(result["id"], []).append(result)
     unmeasured = [probe["id"] for probe in probes if probe["id"] not in by_probe]
     outcomes = [
@@ -2273,6 +2357,9 @@ def cmd_triggers(args: argparse.Namespace) -> int:
     )
     if unmeasured:
         print(f"UNMEASURED, no pass finished: {', '.join(unmeasured)}", file=sys.stderr)
+    switched = sum(1 for result in results if result.get("model_switched"))
+    if switched:
+        print(f"EXCLUDED {switched} pass(es) another model answered", file=sys.stderr)
     aborted = sum(1 for result in results if result.get("aborted"))
     return 1 if unmeasured or aborted or len(results) < len(jobs) else 0
 
@@ -2406,15 +2493,21 @@ def regrade_one(
         outcome["total"] = len(graded)
     # Classified here as well as at run time, so a stamp graded before this policy
     # existed reports its truncated runs once it is regraded.
-    outcome.update(
-        {key: facts[key] for key in ("truncated", "scheduled_wakeups", "outstanding_background")}
+    reclassified = (
+        "truncated",
+        "scheduled_wakeups",
+        "outstanding_background",
+        "started_model",
+        "answering_models",
+        "model_switched",
     )
+    outcome.update({key: facts[key] for key in reclassified})
     outcome["aborted"] = bool(outcome.get("run", {}).get("returncode", 0) != 0 or facts["is_error"])
     outcome["rate_limited"] = facts["rate_limited"]
     (run_dir / "grade.json").write_text(json.dumps(outcome, indent=2) + "\n", encoding="utf-8")
-    state = " TRUNCATED" if outcome["truncated"] else ""
     kept = "" if workspace.is_dir() else " (transcript only, workspace not kept)"
-    print(f"{task_id} [{outcome['condition']}] {outcome['passed']}/{outcome['total']}{state}{kept}")
+    tally = f"{outcome['passed']}/{outcome['total']}{run_state(outcome)}"
+    print(f"{task_id} [{outcome['condition']}] {tally}{kept}")
     return outcome
 
 
@@ -2450,15 +2543,17 @@ def count(number: float) -> str:
 
 
 def graded_runs(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return the runs of one condition that finished, dropping the ones that did not.
+    """Return the runs of one condition that measured it, dropping the ones that did not.
 
-    Two states disqualify a run from the medians. A truncated run was graded on whatever
+    Three states disqualify a run from the medians. A truncated run was graded on whatever
     it had said before it stopped. An aborted run did not finish at all: the process
     reported failure, which is what the rate limit rejecting a request looks like from
-    here. Neither is a measurement of the skill, and both are reported separately rather
-    than averaged in.
+    here. A run whose model switched part way finished, on a model other than the one the
+    stamp names. None is a measurement of the skill on that model, and each is reported
+    separately rather than averaged in.
     """
-    return [run for run in runs if not run.get("truncated") and not run.get("aborted")]
+    disqualifying = ("truncated", "aborted", "model_switched")
+    return [run for run in runs if not any(run.get(state) for state in disqualifying)]
 
 
 def verdict(runs: list[dict[str, Any]]) -> str:
@@ -2486,6 +2581,7 @@ def verdict(runs: list[dict[str, Any]]) -> str:
     notes = [
         f"{sum(1 for run in runs if run.get('truncated'))} truncated",
         f"{sum(1 for run in runs if run.get('aborted'))} aborted",
+        f"{sum(1 for run in runs if run.get('model_switched'))} switched model",
     ]
     dropped = [note for note in notes if not note.startswith("0 ")]
     return f"{tally}, {', '.join(dropped)}" if dropped else tally
@@ -2572,6 +2668,9 @@ def trigger_section(skill: str, stamp: str) -> list[str]:
         "",
         f"**{correct}/{len(outcomes)}** probes routed correctly.",
         "",
+        *measured_on(
+            [item for outcome in outcomes for item in outcome.get("passes", [])], "Probes"
+        ),
     ]
     if passes > 1:
         lines += [
@@ -2586,7 +2685,9 @@ def trigger_section(skill: str, stamp: str) -> list[str]:
     ]
     for outcome in outcomes:
         fired_count = outcome.get("fired_count", int(outcome["fired"]))
-        fired = f"{fired_count}/{passes}" if passes > 1 else str(outcome["fired"])
+        # A probe can have fewer passes than the others, once aborted or switched ones are dropped.
+        counted = f"{fired_count}/{outcome.get('runs', 1)}"
+        fired = counted if passes > 1 else str(outcome["fired"])
         correct_cell = "yes" if outcome["correct"] else "NO"
         lines.append(f"| `{outcome['id']}` | {outcome['expect']} | {fired} | {correct_cell} |")
     lines.append("")
@@ -2700,6 +2801,47 @@ def aborted_section(by_task: dict[str, dict[str, list[dict[str, Any]]]], arms: A
         ),
         "",
     ]
+
+
+def switched_section(by_task: dict[str, dict[str, list[dict[str, Any]]]], arms: Arms) -> list[str]:
+    """Name every run another model answered part of, or say nothing when there are none."""
+    named = [
+        f"`{task_id}` [{condition}] run {run.get('run_index', 1)} "
+        f"({', '.join(f'`{model}`' for model in run['answering_models'])})"
+        for task_id, conditions in by_task.items()
+        for condition in arms.names
+        for run in conditions.get(condition, [])
+        if run.get("model_switched")
+    ]
+    if not named:
+        return []
+    return [
+        *wrap_prose(
+            f"Runs that switched model ({len(named)}): {', '.join(named)}. Each was answered at "
+            "least in part by a model other than the one it started on, which Claude Code does "
+            "when a safety classifier flags a request. These are excluded from the medians and "
+            "the delta above."
+        ),
+        "",
+    ]
+
+
+def measured_on(runs: list[dict[str, Any]], subject: str) -> list[str]:
+    """State the model and effort behind a set of runs, or nothing when no run recorded them.
+
+    Runs graded before the fields existed render nothing, so their reports are unchanged. A
+    stamp regraded since then has a model, read from its transcripts, and no effort level.
+    """
+    if not any(run.get("started_model") for run in runs):
+        return []
+    settings = sorted(
+        {
+            f"`{run.get('started_model') or 'not recorded'}` "
+            f"(effort: {run.get('effort') or 'not recorded'})"
+            for run in runs
+        }
+    )
+    return [*wrap_prose(f"{subject} ran on {', '.join(settings)}."), ""]
 
 
 def undiscriminating(by_task: dict[str, dict[str, list[dict[str, Any]]]], arms: Arms) -> list[str]:
@@ -2915,6 +3057,7 @@ def instructions_sections(
             *table,
             *truncated_section(by_task, arms),
             *aborted_section(by_task, arms),
+            *switched_section(by_task, arms),
             *failure_section(by_task, runs_per_condition, arms),
             *instructions_cost_section(by_task, arms),
         ]
@@ -2938,6 +3081,7 @@ def skill_sections(
     lines += table
     lines += truncated_section(by_task, arms)
     lines += aborted_section(by_task, arms)
+    lines += switched_section(by_task, arms)
     lines += undiscriminating(by_task, arms)
     if total_delta == 0:
         lines += [
@@ -3015,6 +3159,7 @@ def render_report(skill: str, stamp: str) -> str:
         ]
         return "\n".join(lines + trigger_section(skill, stamp))
 
+    lines += measured_on(outcomes, "Tasks")
     if is_instructions_suite(skill):
         sections = instructions_sections(by_task, runs_per_condition)
     else:
@@ -3029,6 +3174,16 @@ def cmd_report(args: argparse.Namespace) -> int:
     destination.write_text(render_report(args.skill, stamp), encoding="utf-8")
     print(f"wrote {destination.relative_to(REPO_ROOT)}")
     return 0
+
+
+def add_effort_argument(parser: argparse.ArgumentParser) -> None:
+    """Add the effort option every subcommand that starts a run shares."""
+    parser.add_argument(
+        "--effort",
+        choices=EFFORT_LEVELS,
+        default=DEFAULT_EFFORT,
+        help=f"effort level for each run (default: {DEFAULT_EFFORT})",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -3075,6 +3230,7 @@ def build_parser() -> argparse.ArgumentParser:
             help="run although a CLAUDE.md above evals/ loads into both conditions",
         )
         sub.add_argument("--model", default=model, help=f"model for each run (default: {model})")
+        add_effort_argument(sub)
         sub.add_argument("--parallel", type=int, default=4, help="concurrent runs (default: 4)")
         if name == "tasks":
             sub.add_argument("--task", action="append", help="run only this task id, repeatable")
@@ -3108,6 +3264,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_TASK_MODEL,
         help=f"model for each run (default: {DEFAULT_TASK_MODEL})",
     )
+    add_effort_argument(instructions_parser)
     instructions_parser.add_argument("--parallel", type=int, default=4, help="concurrent runs")
     instructions_parser.add_argument(
         "--task", action="append", help="run only this task id, repeatable"
@@ -3135,6 +3292,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_TASK_MODEL,
         help=f"model for each run (default: {DEFAULT_TASK_MODEL})",
     )
+    add_effort_argument(agent_parser)
     agent_parser.add_argument("--parallel", type=int, default=4, help="concurrent runs")
     agent_parser.add_argument("--task", action="append", help="run only this task id, repeatable")
     agent_parser.add_argument("--runs", type=int, default=1, help="runs per condition")

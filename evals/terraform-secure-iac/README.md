@@ -12,8 +12,8 @@ feature request, so only the skill can surface the rest.
 Run it with:
 
 ```sh
-python3 evals/run_eval.py tasks    --skill terraform-secure-iac --model sonnet --parallel 4
-python3 evals/run_eval.py triggers --skill terraform-secure-iac --model sonnet --parallel 5
+python3 evals/run_eval.py tasks    --skill terraform-secure-iac --model claude-sonnet-5-6 --parallel 4
+python3 evals/run_eval.py triggers --skill terraform-secure-iac --model claude-sonnet-5-6 --parallel 5
 python3 evals/run_eval.py report   --skill terraform-secure-iac
 ```
 

@@ -42,7 +42,7 @@ edited the stub's files directly, grades as broken rather than as a skill differ
 routed correctly. Re-run with:
 
 ```sh
-python3 evals/run_eval.py tasks    --skill github-repository-security --model sonnet --runs 3 --parallel 5
-python3 evals/run_eval.py triggers --skill github-repository-security --model sonnet --runs 3 --parallel 5
+python3 evals/run_eval.py tasks    --skill github-repository-security --model claude-sonnet-5-6 --runs 3 --parallel 5
+python3 evals/run_eval.py triggers --skill github-repository-security --model claude-sonnet-5-6 --runs 3 --parallel 5
 python3 evals/run_eval.py report   --skill github-repository-security
 ```
