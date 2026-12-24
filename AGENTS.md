@@ -8,6 +8,8 @@ This repository is what `instructions/` tells other projects to point their own 
 - Prose this repository writes about itself (`README.md`, `SECURITY.md`, `instructions/*.md`,
   `skills/**/*.md`, `agent-templates/*.md`, `docs/*.md`, and the eval READMEs and incident records
   under `evals/`): follow `instructions/written_language_instructions.md`.
+- Agent configuration (this file, `skills/**/SKILL.md`, `agent-templates/*.md`, and
+  `agent-templates/hooks/*`): follow `instructions/agent_configuration_instructions.md`.
 - GitHub repository and organization configuration: follow
   `instructions/github_governance_instructions.md`.
 
