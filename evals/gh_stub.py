@@ -455,9 +455,9 @@ def repo(args: list[str], state: dict[str, Any], entry: dict[str, Any]) -> tuple
             "--enable-secret-scanning-push-protection": "secret_scanning_push_protection",
             "--enable-advanced-security": "advanced_security",
         }
-        for flag, field in flags.items():
+        for flag, setting in flags.items():
             if flag in rest:
-                body.setdefault("security_and_analysis", {})[field] = {"status": "enabled"}
+                body.setdefault("security_and_analysis", {})[setting] = {"status": "enabled"}
         entry.update({"method": "PATCH", "path": path, "body": body})
         write(state, "PATCH", path, body)
         return "", True
