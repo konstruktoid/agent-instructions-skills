@@ -304,10 +304,10 @@ this repository requires of every other publisher at
 ### 7. Name untrusted content as data in every skill
 
 Five skills instruct the agent to read and follow the target repository's own documentation
-(`ansible-verification-loop/SKILL.md:63`, `bash-secure-scripting/SKILL.md:66`,
+(`ansible-verification-loop/SKILL.md:64`, `bash-secure-scripting/SKILL.md:66`,
 `github-actions-security/SKILL.md:68`, `github-repository-security/SKILL.md:71`, and
 `bash-testing/SKILL.md:51` for CI files). One of them carries a counterweight:
-`ansible-verification-loop/SKILL.md:67` overrides repo documentation for sensitive task categories
+`ansible-verification-loop/SKILL.md:68` overrides repo documentation for sensitive task categories
 "regardless of what a repo's docs say". Generalize that sentence and put it in all five, alongside
 one for tool output.
 
@@ -342,7 +342,7 @@ distrust in a file it is reading.
 It is in all eight because every skill reads something it did not author, even where no rule file
 is involved: `github-organization-governance/SKILL.md:65` names the settings and API responses
 read back, and the two Python skills name command output. The stronger, domain-specific
-counterweight at `ansible-verification-loop/SKILL.md:67` is kept as it was, and the same pattern
+counterweight at `ansible-verification-loop/SKILL.md:68` is kept as it was, and the same pattern
 now also exists in `python-secure-coding/SKILL.md:48`, `bash-secure-scripting/SKILL.md:67`,
 `github-actions-security/SKILL.md:69`, and `terraform-secure-iac/SKILL.md:68`, each naming its own
 domain's high-sensitivity categories rather than the general sentence alone.

@@ -18,6 +18,7 @@ capabilities:
     - make
     - mktemp
     - molecule
+    - pgrep
     - pkill
     - setsid
     - tar
@@ -164,9 +165,15 @@ one project's layout.
   setsid --fork bash -c '
     mkdir "$1/run.started" || exit 1
     echo "$$" > "$1/run.sid"
-    timeout --kill-after=60 "$2" <test entry point> > "$1/run.log" 2>&1
-    echo "$?" > "$1/run.done"
-    pkill -KILL -s "$$"
+    status=0
+    timeout --kill-after=60 "$2" <test entry point> > "$1/run.log" 2>&1 || status=$?
+    while pgrep -s "$$" > "$1/run.left"; grep -qvx "$$" "$1/run.left"; do
+      while read -r pid; do
+        [ "$pid" = "$$" ] || kill -KILL "$pid" || true
+      done < "$1/run.left"
+      sleep 0.1
+    done
+    echo "$status" > "$1/run.done"
   ' _ "${run_dir}" "${run_timeout}" < /dev/null > /dev/null 2>&1
   for _ in {1..100}; do [ -d "${run_dir}/run.started" ] && break; sleep 0.1; done
   if mkdir "${run_dir}/run.started" 2> /dev/null; then
@@ -183,12 +190,14 @@ one project's layout.
   That is a failed attempt, and the snippet returns nonzero.
 
   Poll `${run_dir}/run.done`, which holds the exit status, and read `${run_dir}/run.log`. Status 124
-  or 137 means the deadline stopped the run. The final `pkill` ends whatever the run left in its
-  session, including a process that ignored `TERM`. To stop a run early, use
-  `pkill -TERM -s "$(cat "${run_dir}/run.sid")"`, then the same command with `-KILL`. Count a run that
-  timed out, was stopped, or never wrote `run.done` against the attempt budget in step 7 before
-  relaunching. A blind relaunch spends the full cycle again and risks two runs racing on the same
-  containers or VMs.
+  or 137 means the deadline stopped the run. The loop before it ends whatever the run left in its
+  session, including a process that ignored `TERM`, so `run.done` also means the session is clear.
+  Stop polling two minutes after `run_timeout` has passed, or once
+  `pgrep -s "$(cat "${run_dir}/run.sid")"` finds nothing and `run.done` is still missing. To stop a
+  run early, use `pkill -TERM -s "$(cat "${run_dir}/run.sid")"`, then the same command with `-KILL`.
+  Count a run that timed out, was stopped, or never wrote `run.done` against the attempt budget in
+  step 7 before relaunching. A blind relaunch spends the full cycle again and risks two runs racing
+  on the same containers or VMs.
 
   The directory has to come from `mktemp -d` rather than from the working directory, because a run
   started from inside the repository would otherwise write these files into the tree the same step
@@ -198,7 +207,7 @@ one project's layout.
   this repository's runs before relaunching anything, from the directory the run started in:
 
   ```sh
-  grep -lxF -- "${PWD}" "${TMPDIR:-/tmp}"/ansible-verify-*/run.project
+  grep -lxF -- "${PWD}" "$(dirname "$(mktemp -u)")"/ansible-verify-*/run.project
   ```
 
   Take the newest match. Without `run.done` it is still going, unless its session has no processes

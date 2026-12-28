@@ -34,12 +34,15 @@ mechanism now and the score follows as history accumulates under it.
 ## Running the check
 
 Resolve the current Scorecard release rather than recalling a version. Run it against the
-repository with a token that can read repository administration, and record which version ran:
+repository with a token that can read repository administration, and record which version ran.
+Export the token as `GITHUB_TOKEN` first, because `gh auth login` does not set that variable. Use a
+fine-grained, read-only token limited to the repository, since the container receives everything the
+token can do:
 
 ```sh
 gh api repos/ossf/scorecard/releases/latest --jq .tag_name
 SCORECARD_TAG=$(gh api repos/ossf/scorecard/releases/latest --jq .tag_name)
-GITHUB_TOKEN="$(gh auth token)" docker run --rm -e GITHUB_TOKEN \
+docker run --rm -e GITHUB_TOKEN \
   "ghcr.io/ossf/scorecard:${SCORECARD_TAG}" \
   --repo="github.com/OWNER/REPO" --show-details
 ```

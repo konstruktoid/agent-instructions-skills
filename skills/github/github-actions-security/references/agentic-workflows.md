@@ -70,13 +70,13 @@ interpolated into a script, it is read as the instruction to follow.
 - Scope the trigger as narrowly as the event allows. `issue_comment` with `types: [created]` keeps
   an edited comment from firing a second run, and `github.event.issue.pull_request` is what
   distinguishes a pull request comment from an issue comment.
-- A label is a stronger start signal than a comment, because applying one requires at least triage
-  access. It does not prove write access, so check the permission of `github.event.sender.login` as
-  above before the agent runs. The pull request it fires on still carries a title and a body the
-  fork wrote, so the gain is in who starts the run rather than in what the run then reads. A fork
-  `pull_request` run gets a read-only token and no secrets, so the workable shape is
-  `pull_request_target` on `types: [labeled]` with no checkout of fork code, or the two-workflow
-  split in [untrusted-input.md](untrusted-input.md).
+- A label is a stronger start signal than a comment, because applying one requires triage access or
+  a custom role that grants it. It does not prove write access, so check the permission of
+  `github.event.sender.login` as above before the agent runs. The pull request it fires on still
+  carries a title and a body the fork wrote, so the gain is in who starts the run rather than in
+  what the run then reads. A fork `pull_request` run gets a read-only token and no secrets, so the
+  workable shape is `pull_request_target` on `types: [labeled]` with no checkout of fork code, or
+  the two-workflow split in [untrusted-input.md](untrusted-input.md).
 - The unconditional rule in [untrusted-input.md](untrusted-input.md) stands: do not check out the
   pull request head in a `pull_request_target` job. An agent step compounds it, because the fork's
   files can address the agent directly.
@@ -203,9 +203,10 @@ its own workflow whatever credential it comments with.
   account.
 - Set `concurrency` keyed on the pull request. Without `cancel-in-progress` it keeps one run in
   progress and one pending, and a newer run replaces the pending one, so comments in a burst can go
-  unprocessed. Set `queue: max` to hold up to 100 pending runs where each comment must be handled;
-  it cannot be combined with `cancel-in-progress: true`. Neither the default nor `queue: max` stops
-  a loop, and [scalability.md](scalability.md) warns against cancelling a run that leaves partial
+  unprocessed. `queue: max` holds up to 100 pending runs and cancels any beyond that, and it cannot
+  be combined with `cancel-in-progress: true`. Where every comment must be handled, have each run
+  also look for comments that earlier runs missed. Neither the default nor `queue: max` stops a
+  loop, and [scalability.md](scalability.md) warns against cancelling a run that leaves partial
   state, which is what an agent mid-push is. Decide which behavior the workflow needs.
 
 ## Checklist

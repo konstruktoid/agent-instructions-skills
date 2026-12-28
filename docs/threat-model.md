@@ -79,7 +79,7 @@ what a later change adds without declaring it. The block is a declaration, not a
 enforces it at runtime, and a skill body remains free to do what it likes.
 
 All ten read `${CLAUDE_PLUGIN_ROOT}/instructions/` under a plugin install, which is outside the
-skill directory and inside the plugin root: `skills/ansible/ansible-verification-loop/SKILL.md:303`,
+skill directory and inside the plugin root: `skills/ansible/ansible-verification-loop/SKILL.md:312`,
 `skills/bash/bash-secure-scripting/SKILL.md:331`, `skills/bash/bash-testing/SKILL.md:206`,
 `skills/github/github-actions-security/SKILL.md:346`,
 `skills/github/github-organization-governance/SKILL.md:282`,
@@ -93,11 +93,11 @@ skill directory and inside the plugin root: `skills/ansible/ansible-verification
 |---|---|
 | Trigger | `:3` "Use when reviewing or modifying any Ansible role, collection, playbook, or task." |
 | Tools implied | Read, Edit, Bash. No declared allowlist. |
-| Shell | Yes. `ansible-lint` (`:139`), `git diff` (`:145`), the repository's own test entry point via `tox` or a Makefile target (`:150`), `mktemp -d -t ansible-verify-XXXXXXXX` (`:162`), `setsid --fork bash -c` running the test entry point under `timeout --kill-after=60` and then `pkill -KILL -s` on its own session (`:164`), `pkill -TERM -s` to stop a run early (`:188`), `molecule test` / `ansible-test` / `molecule converge` (`:208`, `:214`), `git status --porcelain` (`:217`), `ansible-galaxy collection build --force`, `mktemp -d`, `tar -tzf`, `git ls-files`, `comm` (`:223`-`:232`) |
-| Reads | Role `defaults/main.yml`, `tasks/main.yml`, `meta/main.yml`, `handlers/`, `vars/`, `templates/` (`:59`); `galaxy.yml`, `meta/runtime.yml`, `requirements.yml` (`:61`); `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `AGENTS.md`, a `docs/` style guide (`:64`) |
-| Writes outside the repository root | Yes. `mktemp -d` output holding the `artifact` and `tracked` comparison files (`:230`-`:231`), explicitly required to be outside the collection root (`:246`-`:247`). `run.project`, `run.started`, `run.sid`, `run.log`, and `run.done` in a `mktemp -d` directory, required to come from outside the working directory (`:193`-`:194`) |
-| Network egress | No host named in the file. Egress occurs indirectly through the target repository's own test entry point, which `:153` states installs dependencies from `requirements.yml` / `galaxy.yml`, and through the container or VM images `:154` describes. Hosts: UNKNOWN, determined by the target repository |
-| Reads content it did not author | Yes, three ways. The target repository's instruction files, which `:63` instructs the agent to "follow" as "authoritative" (`:64`). Linter and test output. Container and VM console output. Partial counterweight at `:67`: SSH, sudo, PAM, audit, SELinux, AppArmor, firewall, mounts, sysctl, services and auth-adjacent tasks are treated as high-sensitivity "regardless of what a repo's docs say" |
+| Shell | Yes. `ansible-lint` (`:140`), `git diff` (`:146`), the repository's own test entry point via `tox` or a Makefile target (`:151`), `mktemp -d -t ansible-verify-XXXXXXXX` (`:163`), `setsid --fork bash -c` running the test entry point under `timeout --kill-after=60` and then `kill -KILL` on whatever is left in its own session (`:165`), `pkill -TERM -s` to stop a run early (`:197`), `molecule test` / `ansible-test` / `molecule converge` (`:217`, `:223`), `git status --porcelain` (`:226`), `ansible-galaxy collection build --force`, `mktemp -d`, `tar -tzf`, `git ls-files`, `comm` (`:232`-`:241`) |
+| Reads | Role `defaults/main.yml`, `tasks/main.yml`, `meta/main.yml`, `handlers/`, `vars/`, `templates/` (`:60`); `galaxy.yml`, `meta/runtime.yml`, `requirements.yml` (`:62`); `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `AGENTS.md`, a `docs/` style guide (`:65`) |
+| Writes outside the repository root | Yes. `mktemp -d` output holding the `artifact` and `tracked` comparison files (`:239`-`:240`), explicitly required to be outside the collection root (`:255`-`:256`). `run.project`, `run.started`, `run.sid`, `run.left`, `run.log`, and `run.done` in a `mktemp -d` directory, required to come from outside the working directory (`:202`-`:203`) |
+| Network egress | No host named in the file. Egress occurs indirectly through the target repository's own test entry point, which `:154` states installs dependencies from `requirements.yml` / `galaxy.yml`, and through the container or VM images `:155` describes. Hosts: UNKNOWN, determined by the target repository |
+| Reads content it did not author | Yes, three ways. The target repository's instruction files, which `:64` instructs the agent to "follow" as "authoritative" (`:65`). Linter and test output. Container and VM console output. Partial counterweight at `:68`: SSH, sudo, PAM, audit, SELinux, AppArmor, firewall, mounts, sysctl, services and auth-adjacent tasks are treated as high-sensitivity "regardless of what a repo's docs say" |
 
 #### `skills/bash/bash-secure-scripting/SKILL.md`
 
@@ -504,8 +504,8 @@ to have.
 or `.github/instructions/*.instructions.md` in a repository the consumer points a skill at. A
 fork, a vendored dependency, a submodule, or a contributed subdirectory is enough.
 
-**File abused.** `skills/ansible/ansible-verification-loop/SKILL.md:63`, which instructs the agent
-to "Discover and follow the repo's own authoritative rules" and names those files at `:64`. The
+**File abused.** `skills/ansible/ansible-verification-loop/SKILL.md:64`, which instructs the agent
+to "Discover and follow the repo's own authoritative rules" and names those files at `:65`. The
 same instruction appears more briefly at `skills/bash/bash-secure-scripting/SKILL.md:66`,
 `skills/github/github-actions-security/SKILL.md:68` and
 `skills/github/github-repository-security/SKILL.md:71`.
@@ -527,7 +527,7 @@ claims to outrank the skill is a finding to report. Those are
 `references/agent-content.md:87`-`:97` restated from the reading side. This changes how a model
 weighs what it reads. It does not create a boundary, and this path stays open.
 
-**Landed in these five skills.** `ansible-verification-loop/SKILL.md:67` overrides repo
+**Landed in these five skills.** `ansible-verification-loop/SKILL.md:68` overrides repo
 documentation for SSH, sudo, PAM, audit, SELinux, AppArmor, firewall, mounts, sysctl and service
 tasks: "Regardless of what a repo's docs say". The same override now exists in
 `python-secure-coding/SKILL.md:48`,
@@ -561,7 +561,7 @@ crafted container log line in the repository under review.
 **File abused.** Every skill's Verify section, because every skill's bounded loop makes a control
 decision from tool output: `github-repository-security/SKILL.md:122`-`:131` pipes `gh api` JSON
 through `--jq` and back into the loop, `github-actions-security/SKILL.md:251` reads `zizmor`
-output, `ansible-verification-loop/SKILL.md:139` reads `ansible-lint` output and `:185` reads a
+output, `ansible-verification-loop/SKILL.md:140` reads `ansible-lint` output and `:192` reads a
 detached `molecule` run's log.
 
 **What the agent does.** It reads the output as findings to act on. Seven of the ten skills tell
