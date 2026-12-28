@@ -143,8 +143,8 @@ the repository's secrets reachable.
   the comment body alone.
 - Resolve the pull request head to an immutable SHA and use that, rather than a branch name that can
   change between the comment and the checkout.
-- A label applied by a maintainer is a better trigger than a comment, because applying it already
-  requires write access.
+- A label is a better trigger than a comment, because applying one requires at least triage access.
+  It does not prove write access, so check the sender's permission before a privileged run.
 
 ## Fork pull request settings
 
