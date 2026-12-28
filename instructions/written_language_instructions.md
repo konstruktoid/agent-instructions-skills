@@ -149,8 +149,8 @@ specific to that context.
   code references reads as a generated change log. State the change and let the diff carry the
   file list.
 - A gate that rejects a short or absent pull request description conflicts with the guidance to
-  omit a body the title already covers. Where such a gate is in force, add one sentence of
-  rationale rather than padding the body to clear a length threshold.
+  omit a body the title already covers. Where such a gate is in force, add rationale
+  until the body meets the configured minimum, and do not pad it with filler.
 
 ## Word Choice
 
