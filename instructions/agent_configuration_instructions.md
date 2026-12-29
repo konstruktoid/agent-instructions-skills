@@ -185,7 +185,8 @@ rule it enforces, because a check that also blocks conforming work is worse than
 | Run the repository's own gate before reporting a change done (`skills/python/python-testing/SKILL.md`, `skills/bash/bash-testing/SKILL.md`) | A `Stop` hook that runs the gate and exits 2 with the failing output on standard error, so the agent continues instead of stopping. It reads `stop_hook_active` from its input and lets the second stop through, because a gate that cannot pass would otherwise hold the session open forever |
 
 A hook on the edit tools does not see a file written through `Bash`. Run the same check over the
-diff, untracked files included, in a `Stop` hook or in CI, so the rule also holds for those writes.
+local diff, untracked files included, in a `Stop` hook, and over the pull request in CI. Neither can
+return `ask`, so a removed assertion found there is reported for a person to decide in review.
 
 The first row is where the two halves of the rule need different treatment. An added skip marker
 with no reason is unambiguous and can be blocked. A removed assertion is not: both skills also say

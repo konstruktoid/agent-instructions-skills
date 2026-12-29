@@ -15,14 +15,17 @@ capabilities:
     - ansible-test
     - comm
     - git
+    - ln
     - make
     - mktemp
     - molecule
+    - mv
     - pgrep
     - pkill
     - setsid
     - tar
     - timeout
+    - touch
     - tox
   paths:
     - "${CLAUDE_PLUGIN_ROOT}/instructions/"
@@ -165,9 +168,11 @@ one project's layout.
   setsid --fork bash -c '
     echo "$$" > "$1/run.pid" && ln "$1/run.pid" "$1/run.sid" || exit 1
     status=0
+    read -r start _ < /proc/uptime
     timeout --kill-after=60 "$2" <test entry point> > "$1/run.log" 2>&1 || status=$?
+    read -r end _ < /proc/uptime
     case "$status" in
-      124 | 137) [ "$SECONDS" -lt "$2" ] || touch "$1/run.expired" ;;
+      124 | 137) [ "$((${end/./} - ${start/./}))" -lt "$(($2 * 100))" ] || touch "$1/run.expired" ;;
     esac
     while :; do
       if ! pgrep -s "$$" > "$1/run.left"; then

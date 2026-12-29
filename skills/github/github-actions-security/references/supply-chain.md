@@ -87,11 +87,12 @@ gh actions-lock --verify                   # fail on a stale lockfile, for a req
 - A `./` local action runs whatever is in the runner's workspace, and is neither followed nor
   locked. `gh actions-lock --migrate-local-actions` rewrites a same-repository one in a workflow to
   `$/`, which runs at the workflow's own commit and has the actions it uses locked. The two forms
-  resolve differently, so review each rewritten line. The command never edits action files, so
-  change a `./` inside a same-repository action by hand.
-- Keep `./` with `--ignore-local-actions` only where the workspace copy is intended. The flag
-  silences the error for a local action that uses remote actions and leaves those out of the
-  lockfile. Move those `uses:` steps into the workflow, where they are locked.
+  resolve differently, so review each rewritten line, and check action files for a remaining `./`.
+- Keep `./` with `--ignore-local-actions` only where the workspace copy is intended. The job
+  fails when that action uses another action with no lockfile entry for the same workflow. Add a
+  `$/` composite action that lists the same `uses:` references, call it from the workflow in a step
+  with `if: false`, and lock again. See
+  [the GitHub steps](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies).
 - Once a workflow is onboarded, an allowlist entry that names a tag no longer matches it. Use a
   wildcard or a full SHA before onboarding.
 - Dependabot updates the lock entries of onboarded workflows only.
