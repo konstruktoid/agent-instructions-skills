@@ -252,8 +252,8 @@ As audited, the repository had no tags, no releases, and no `version` on any plu
 branch or tag" while the repository published no tag to name.
 
 This is also a consistency problem the repository has with itself.
-`references/agent-content.md:155` requires releasing "from a tag, and make the tag protected and
-immutable", and `:157` requires telling consumers which reference to pin to. The audit at `:159`
+`references/agent-content.md:165` requires releasing "from a tag, and make the tag protected and
+immutable", and `:167` requires telling consumers which reference to pin to. The audit at `:169`
 asks whether "releases are tagged rather than deployed from a moving branch". This repository
 fails its own check.
 
@@ -272,14 +272,14 @@ while only one of them is fixed.
 **Landed on the repository side.** Four changes, none of which needs a remote action:
 
 - **The documented install is pinned first.** `README.md:256` gives
-  `/plugin marketplace add konstruktoid/agent-instructions-skills@v0.4.0`, and the unpinned form
+  `/plugin marketplace add konstruktoid/agent-instructions-skills@v0.4.1`, and the unpinned form
   is kept below it at `:266`, labeled as tracking the default branch. This is the half of the
   control that decides what people paste.
-- **The team setting names a tag.** `README.md:319` gives `"ref": "v0.4.0"` and states why branch
+- **The team setting names a tag.** `README.md:319` gives `"ref": "v0.4.1"` and states why branch
   and tag are not equivalent: a tag here is protected against deletion and force update, and a
   branch is a moving reference the next push changes.
 - **Every plugin entry declares the same `version`.** `.claude-plugin/marketplace.json` carries
-  `0.4.0` on all five, and `check_plugin_versions` at `scripts/check_skills.py:748` fails the
+  `0.4.1` on all five, and `check_plugin_versions` at `scripts/check_skills.py:748` fails the
   build when one is missing, is not `MAJOR.MINOR.PATCH`, or disagrees with the others. Verified
   against all three shapes; `claude plugin validate .` still passes.
 - **The tag protection is a file, not a settings page.** `.github/rulesets/release-tags.json`
@@ -299,7 +299,7 @@ as `github-repository-security` requires of any settings change, it is ruleset `
 `current_user_can_bypass` `never`, `include` `refs/tags/v*`, and the rules `deletion` and
 `non_fast_forward`, which matches the file exactly. The published tag now carries the immutability
 this repository requires of every other publisher at
-`skills/github/github-repository-security/references/agent-content.md:155`.
+`skills/github/github-repository-security/references/agent-content.md:165`.
 
 ### 7. Name untrusted content as data in every skill
 
@@ -357,7 +357,7 @@ content.
 
 Neither exists. `github-repository-security/SKILL.md:107` requires a `SECURITY.md` naming a private
 channel and a response time, and `references/agent-content.md:79` requires that it cover
-"withdrawing a bad version and telling consumers". `references/agent-content.md:165` requires a
+"withdrawing a bad version and telling consumers". `references/agent-content.md:175` requires a
 data-access statement naming "paths and endpoints rather than categories".
 
 Phase 1 of [threat-model.md](threat-model.md) is most of the data-access statement already.
@@ -532,7 +532,7 @@ ref is not a meaningful construct.
 
 **Recommendation.** Deprioritize until control 6 exists. Once there are tags and something is
 published, `gh attestation verify` becomes available to consumers, which
-`github-actions-security/references/supply-chain.md:240` already teaches them to run. Adopt it then,
+`github-actions-security/references/supply-chain.md:243` already teaches them to run. Adopt it then,
 and describe it in the release notes as what it is: proof of origin, not proof of safety.
 
 **Landed, 2026-10-20, not yet exercised.** `.github/workflows/release.yml` builds an archive of the
@@ -591,7 +591,7 @@ Collected, so the answers are in one place.
 | Declared-capability frontmatter plus CI | Worth doing at low ambition. Makes a capability change reviewable rather than impossible, and only for capabilities written as recognizable command text. Addresses actor 1 modestly, actors 2 and 3 not at all |
 | Capability-diff release notes | Worth doing after tags and declarations exist. Makes a change reviewable rather than impossible, aimed at actor 4. Generate them from the diff or do not ship them |
 | SLSA provenance and a source-track claim | Authenticity, not safety. Addresses none of actors 1, 2 or 3. Addresses one narrow actor-4 case, substitution of the source itself. The source-track claim requires review this repository's single-owner `CODEOWNERS` cannot provide, so it must not be claimed |
-| Consumer pinning guidance | The highest-value item in this group. `README.md:256` now leads with the pinned form and `README.md:319` names a tag in the team setting, the tag it names is pushed once `v0.4.0` is cut, and the tag ruleset is applied, so the pinned reference is immutable. What remains is the consumer who installs the unpinned form, which still tracks the default branch |
+| Consumer pinning guidance | The highest-value item in this group. `README.md:256` now leads with the pinned form and `README.md:319` names a tag in the team setting, the tag it names is pushed once `v0.4.1` is cut, and the tag ruleset is applied, so the pinned reference is immutable. What remains is the consumer who installs the unpinned form, which still tracks the default branch |
 
 ## Recommended order of implementation
 

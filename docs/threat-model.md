@@ -79,7 +79,7 @@ what a later change adds without declaring it. The block is a declaration, not a
 enforces it at runtime, and a skill body remains free to do what it likes.
 
 All ten read `${CLAUDE_PLUGIN_ROOT}/instructions/` under a plugin install, which is outside the
-skill directory and inside the plugin root: `skills/ansible/ansible-verification-loop/SKILL.md:312`,
+skill directory and inside the plugin root: `skills/ansible/ansible-verification-loop/SKILL.md:326`,
 `skills/bash/bash-secure-scripting/SKILL.md:331`, `skills/bash/bash-testing/SKILL.md:206`,
 `skills/github/github-actions-security/SKILL.md:346`,
 `skills/github/github-organization-governance/SKILL.md:282`,
@@ -93,9 +93,9 @@ skill directory and inside the plugin root: `skills/ansible/ansible-verification
 |---|---|
 | Trigger | `:3` "Use when reviewing or modifying any Ansible role, collection, playbook, or task." |
 | Tools implied | Read, Edit, Bash. No declared allowlist. |
-| Shell | Yes. `ansible-lint` (`:140`), `git diff` (`:146`), the repository's own test entry point via `tox` or a Makefile target (`:151`), `mktemp -d -t ansible-verify-XXXXXXXX` (`:163`), `setsid --fork bash -c` running the test entry point under `timeout --kill-after=60` and then `kill -KILL` on whatever is left in its own session (`:165`), `pkill -TERM -s` to stop a run early (`:197`), `molecule test` / `ansible-test` / `molecule converge` (`:217`, `:223`), `git status --porcelain` (`:226`), `ansible-galaxy collection build --force`, `mktemp -d`, `tar -tzf`, `git ls-files`, `comm` (`:232`-`:241`) |
+| Shell | Yes. `ansible-lint` (`:140`), `git diff` (`:146`), the repository's own test entry point via `tox` or a Makefile target (`:151`), `mktemp -d -t ansible-verify-XXXXXXXX` (`:163`), `setsid --fork bash -c` running the test entry point under `timeout --kill-after=60` and then `kill -KILL` on whatever is left in its own session (`:165`), `pkill -TERM -s` to stop a run early (`:211`), `molecule test` / `ansible-test` / `molecule converge` (`:231`, `:237`), `git status --porcelain` (`:240`), `ansible-galaxy collection build --force`, `mktemp -d`, `tar -tzf`, `git ls-files`, `comm` (`:246`-`:255`) |
 | Reads | Role `defaults/main.yml`, `tasks/main.yml`, `meta/main.yml`, `handlers/`, `vars/`, `templates/` (`:60`); `galaxy.yml`, `meta/runtime.yml`, `requirements.yml` (`:62`); `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `AGENTS.md`, a `docs/` style guide (`:65`) |
-| Writes outside the repository root | Yes. `mktemp -d` output holding the `artifact` and `tracked` comparison files (`:239`-`:240`), explicitly required to be outside the collection root (`:255`-`:256`). `run.project`, `run.started`, `run.sid`, `run.left`, `run.log`, and `run.done` in a `mktemp -d` directory, required to come from outside the working directory (`:202`-`:203`) |
+| Writes outside the repository root | Yes. `mktemp -d` output holding the `artifact` and `tracked` comparison files (`:253`-`:254`), explicitly required to be outside the collection root (`:269`-`:270`). `run.project`, `run.pid`, `run.sid`, `run.left`, `run.log`, `run.expired`, `run.unchecked`, `run.tmp`, and `run.done` in a `mktemp -d` directory, required to come from outside the working directory (`:216`-`:217`) |
 | Network egress | No host named in the file. Egress occurs indirectly through the target repository's own test entry point, which `:154` states installs dependencies from `requirements.yml` / `galaxy.yml`, and through the container or VM images `:155` describes. Hosts: UNKNOWN, determined by the target repository |
 | Reads content it did not author | Yes, three ways. The target repository's instruction files, which `:64` instructs the agent to "follow" as "authoritative" (`:65`). Linter and test output. Container and VM console output. Partial counterweight at `:68`: SSH, sudo, PAM, audit, SELinux, AppArmor, firewall, mounts, sysctl, services and auth-adjacent tasks are treated as high-sensitivity "regardless of what a repo's docs say" |
 
@@ -243,7 +243,7 @@ them into every session rather than on demand.
 
 `.claude-plugin/marketplace.json` declares five plugins covering all ten skills. Every entry
 sets `"source": "./"` and `"strict": false`, and since control 6 every entry declares the same
-`version` `0.4.0`. What `strict: false` relaxes is UNKNOWN: the repository does not state it and
+`version` `0.4.1`. What `strict: false` relaxes is UNKNOWN: the repository does not state it and
 no file in the repository defines it.
 
 ### Repository automation
@@ -631,7 +631,7 @@ unpinned form kept below and labeled as tracking the default branch (`:261`). Th
 `version`, and `scripts/check_skills.py:748` fails the build when one is missing, malformed, or
 disagrees with the others. `README.md:738` documents the release order, and
 `.github/rulesets/release-tags.json` holds the tag protection in the repository, which is what
-`references/agent-content.md:155` and `references/rulesets.md:49` require.
+`references/agent-content.md:165` and `references/rulesets.md:49` require.
 
 **Landed, 2026-08-30.** The tag exists and the ruleset is applied, so `v0.1.0`, which the README's
 pinned install named at the time, resolves and cannot be deleted or moved. Read back,
@@ -645,6 +645,6 @@ note to read, and no diff between what they had and what they now run. That expo
 command, and the consumer closes it by pinning to a release tag, which the tag ruleset holds immutable.
 A consumer who is already pinned takes nothing from these paths until they move the pin.
 
-The consumer-side audit the repository itself specifies at `references/agent-content.md:159`
+The consumer-side audit the repository itself specifies at `references/agent-content.md:169`
 asks whether "releases are tagged rather than deployed from a moving branch". Run against this
 repository today, that check passes, and what is left is the consumer who never pins.
