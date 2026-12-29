@@ -44,12 +44,14 @@ for anyone who can change a control, since the attacks that matter defeat one-ti
 
 Enforcing single sign-on puts authentication under the identity provider, so a suspended employee
 can no longer authenticate to the organization through it. It does not touch their GitHub account,
-and it does not remove them: the organization membership, their personal access
-tokens and their SSH keys survive the suspension, and revoking those stays an explicit
-offboarding action unless SCIM is provisioning the organization, which is the piece that turns a
-directory removal into a membership removal. Deploy keys need explicit revocation in either case: a
-deploy key belongs to the repository, so it stays active after the person who created it is removed.
-Two details decide whether the enforcement holds:
+and it does not remove them: the organization membership, their personal access tokens and their SSH
+keys survive the suspension. SCIM provisioning is the piece that turns a directory removal into a
+membership removal, which ends the access those credentials gave. It does not delete them, and
+[adding the person back restores that
+access](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/identity-and-access-management/user-offboarding),
+so revoking them stays an explicit offboarding action. Deploy keys need explicit revocation in
+either case: a deploy key belongs to the repository, so it stays active after the person who created
+it is removed. Two details decide whether the enforcement holds:
 
 - Sessions and tokens created before enforcement need authorization against the identity provider,
   and unauthorized ones must be revoked rather than left.

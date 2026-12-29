@@ -184,6 +184,10 @@ rule it enforces, because a check that also blocks conforming work is worse than
 | No control weakened to make a check pass (`instructions/github_governance_instructions.md`) | A hook blocking a suppression that carries no code and no reason, or an edit that lowers a configured threshold, which requires the change to be argued rather than applied |
 | Run the repository's own gate before reporting a change done (`skills/python/python-testing/SKILL.md`, `skills/bash/bash-testing/SKILL.md`) | A `Stop` hook that runs the gate and exits 2 with the failing output on standard error, so the agent continues instead of stopping. It reads `stop_hook_active` from its input and lets the second stop through, because a gate that cannot pass would otherwise hold the session open forever |
 
+A hook on the edit tools does not see a file written through `Bash`. Run the same check over the
+local diff, untracked files included, in a `Stop` hook, and over the pull request in CI. Neither can
+return `ask`, so a removed assertion found there is reported for a person to decide in review.
+
 The first row is where the two halves of the rule need different treatment. An added skip marker
 with no reason is unambiguous and can be blocked. A removed assertion is not: both skills also say
 that a test which is wrong should be fixed, and no diff distinguishes a corrected assertion from a
